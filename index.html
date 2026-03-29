@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Model Viewer</title>
+    <!-- Modern font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #0f0f1a;
+            font-family: 'Inter', sans-serif;
+            touch-action: none;
+        }
+
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* Premium Loading Screen */
+        #loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, #1a1a2e 0%, #05050f 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.8s;
+        }
+
+        .loader-ring {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            border: 3px solid transparent;
+            border-top-color: #00f0ff;
+            border-right-color: #00f0ff;
+            animation: spin 1.2s cubic-bezier(0.68, -0.55, 0.265, 1.55) infinite;
+            margin-bottom: 24px;
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.2);
+        }
+
+        .loader-text {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1rem;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            font-weight: 300;
+        }
+
+        .loader-percentage {
+            color: #00f0ff;
+            font-weight: 600;
+            margin-top: 8px;
+            font-size: 0.9rem;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* UI overlays */
+        .crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 6px;
+            height: 6px;
+            background-color: rgba(255, 255, 255, 0.9);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 50;
+            display: none;
+            box-shadow: 0 0 5px rgba(0, 0, 0, 0.8);
+        }
+
+        .info-panel {
+            position: fixed;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background: rgba(15, 15, 26, 0.9);
+            border: 1px solid #00f0ff;
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.2);
+            color: white;
+            padding: 20px 40px;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            max-width: 80%;
+            text-align: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.4s ease-out, transform 0.4s ease-out;
+            z-index: 60;
+        }
+
+        .info-panel.visible {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+    </style>
+</head>
+
+<body>
+    <div id="loading-overlay">
+        <div class="loader-ring"></div>
+        <div class="loader-text">Loading Model</div>
+        <div class="loader-percentage" id="loading-percent">0%</div>
+    </div>
+    <div class="crosshair" id="crosshair"></div>
+    <div class="info-panel" id="info-panel"></div>
+
+    <!-- Three.js Setup with Import Maps -->
+    <script async src="https://unpkg.com/es-module-shims@1.8.0/dist/es-module-shims.js"></script>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+        import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
+
+        // ==========================================
+        // ADJUSTABLE CAMERA SETTINGS
+        // ==========================================
+        const MAX_ROT_TOP = 30;    // Maximum degrees camera can look up
+        const MAX_ROT_BOTTOM = 17; // Maximum degrees camera can look down
+        const MAX_ROT_LEFT = 45;   // Maximum degrees camera can look left
+        const MAX_ROT_RIGHT = 35;  // Maximum degrees camera can look right
+
+        // 1. Scene Setup
+        const scene = new THREE.Scene();
+        // Add a subtle background color or fog to add depth
+        scene.background = new THREE.Color(0x0a0a12);
+        scene.fog = new THREE.FogExp2(0x0a0a12, 0.02);
+
+        // 2. Camera Setup (as requested: x=0, y=0, z=0)
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.setFocalLength(24);
+        camera.position.set(0, 0, 0);
+        // By setting UP to Y, looking at -Z works perfectly
+        camera.up.set(0, 1, 0);
+
+        // 3. Renderer Setup
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Cap pixel ratio for performance
+        // High quality rendering settings
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.2;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.domElement.style.position = 'absolute';
+        renderer.domElement.style.zIndex = '0';
+        document.body.appendChild(renderer.domElement);
+
+        const cssRenderer = new CSS3DRenderer();
+        cssRenderer.setSize(window.innerWidth, window.innerHeight);
+        cssRenderer.domElement.style.position = 'absolute';
+        cssRenderer.domElement.style.top = '0';
+        cssRenderer.domElement.style.zIndex = '1';
+        // We set pointerEvents to none initially, but enable it when the screen is focused
+        cssRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(cssRenderer.domElement);
+
+        // 4. Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 2);
+        scene.add(ambientLight);
+
+        // 5. Load the Model
+        const loader = new GLTFLoader();
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const loadingPercent = document.getElementById('loading-percent');
+        const crosshair = document.getElementById('crosshair');
+        const infoPanel = document.getElementById('info-panel');
+
+        let loadedModel = null;
+        let screenMesh = null;
+        let screenActive = false;
+
+        loader.load(
+            './test.glb',
+            function (gltf) {
+                const model = gltf.scene;
+                loadedModel = model;
+
+                const invisibleMaterial = new THREE.MeshBasicMaterial({ visible: false });
+
+                // Ensure model casts and receives shadows
+                model.traverse((child) => {
+                    // Find and store the screen mesh
+                    if (child.isMesh && child.name.toLowerCase().includes('screen')) {
+                        screenMesh = child;
+                    }
+
+                    // Make router_box invisible but clickable
+                    if (child.name.toLowerCase().includes('router_box')) {
+                        child.traverse((subChild) => {
+                            if (subChild.isMesh) {
+                                subChild.material = invisibleMaterial;
+                            }
+                        });
+                    }
+
+                    if (child.isMesh) {
+                        child.castShadow = true;
+                        child.receiveShadow = true;
+                    }
+                });
+
+                scene.add(model);
+
+                // Hide loading overlay smoothly
+                setTimeout(() => {
+                    loadingOverlay.style.opacity = '0';
+                    loadingOverlay.style.visibility = 'hidden';
+                }, 500);
+            },
+            function (xhr) {
+                if (xhr.lengthComputable) {
+                    const percentComplete = (xhr.loaded / xhr.total) * 100;
+                    loadingPercent.textContent = Math.round(percentComplete) + '%';
+                }
+            },
+            function (error) {
+                console.error('An error happened while loading the model:', error);
+                loadingPercent.textContent = 'Error loading model';
+                loadingPercent.style.color = '#ff3366';
+            }
+        );
+
+        // 6. Camera Controls & Interaction Setup
+        let isLocked = false;
+        let isObjectLocked = false;
+        let isScreenFocused = false;
+
+        // Spherical coordinate tracking
+        let lon = 0;
+        let lat = 0;
+        let targetLon = 0;
+        let targetLat = 0;
+
+        // Pointer Lock logic (First Person Game Style)
+        document.body.addEventListener('click', (e) => {
+            if (isScreenFocused) {
+                // If they clicked the background (outside the 3D computer screen), zoom out and instantly relock
+                isScreenFocused = false;
+                targetFOV = baseFOV;
+                cssRenderer.domElement.style.pointerEvents = 'none';
+                document.body.requestPointerLock();
+                return;
+            }
+            if (isLocked) return;
+            document.body.requestPointerLock();
+            // Re-disable interaction with CSS renderer when moving around
+            cssRenderer.domElement.style.pointerEvents = 'none';
+        });
+
+        // Add Right-click (context menu) support to zoom out and magically relock!
+        document.addEventListener('contextmenu', (e) => {
+            if (isScreenFocused) {
+                e.preventDefault(); // Don't show right-click menu
+                isScreenFocused = false;
+                targetFOV = baseFOV;
+                cssRenderer.domElement.style.pointerEvents = 'none';
+                document.body.requestPointerLock();
+            }
+        });
+
+        document.addEventListener('pointerlockchange', () => {
+            if (document.pointerLockElement === document.body) {
+                isLocked = true;
+                crosshair.style.display = 'block';
+            } else {
+                isLocked = false;
+                crosshair.style.display = 'none';
+
+                // Only unzoom if we are not specifically focused on the screen!
+                if (!isScreenFocused) {
+                    targetFOV = baseFOV;
+                    isObjectLocked = false;
+                    infoPanel.classList.remove('visible');
+                }
+            }
+        });
+
+        // Listen for internal shutdown signal from the XP iframe
+        window.addEventListener('message', (event) => {
+            if (event.data === 'xp_shutdown') {
+                isScreenFocused = false;
+                targetFOV = baseFOV;
+                cssRenderer.domElement.style.pointerEvents = 'none';
+                document.body.requestPointerLock();
+            }
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (isLocked && !isObjectLocked && !isScreenFocused) {
+                const deltaX = e.movementX || e.mozMovementX || e.webkitMovementX || 0;
+                const deltaY = e.movementY || e.mozMovementY || e.webkitMovementY || 0;
+
+                // Adjust multiplier here for mouse sensitivity
+                targetLon += deltaX * 0.065;
+                targetLat -= deltaY * 0.065;
+
+                // Clamp looking angles based on adjustable settings
+                targetLat = Math.max(-MAX_ROT_BOTTOM, Math.min(MAX_ROT_TOP, targetLat));
+                targetLon = Math.max(-MAX_ROT_LEFT, Math.min(MAX_ROT_RIGHT, targetLon));
+            }
+        });
+
+        // 7. Raycasting & Clicking logic
+        const raycaster = new THREE.Raycaster();
+        const centerPointer = new THREE.Vector2(0, 0); // Raycast from exactly the center screen
+
+        const baseFOV = camera.fov; // Matches the exact FOV of a 50mm focal length
+        let targetFOV = baseFOV;
+
+        const interactables = {
+            "my name": "creator of this site. 😎",
+            "coffee cup": "Fueling all this crazy code.",
+            "router": "My router. It keeps me connected to the world.",
+            "screen": "Booting up XP Redesign..."
+        };
+
+        document.addEventListener('mousedown', (e) => {
+            if (!isLocked || !loadedModel) return;
+
+            if (isObjectLocked) {
+                // If we are currently zoomed in on an object, clicking anywhere unlocks and resumes normal movement
+                isObjectLocked = false;
+                infoPanel.classList.remove('visible');
+                targetFOV = baseFOV;
+                return;
+            }
+
+            // Compute what is in the crosshair
+            raycaster.setFromCamera(centerPointer, camera);
+            const intersects = raycaster.intersectObject(loadedModel, true);
+
+            let hitName = null;
+            if (intersects.length > 0) {
+                let obj = intersects[0].object;
+                while (obj && !hitName) {
+                    const low = obj.name.toLowerCase();
+                    // Fuzzy match the names in case 3ds Max changed spaces/capitalization slightly
+                    if (low.includes('my_name')) hitName = 'my name';
+                    else if (low.includes('coffee') || low.includes('cup')) hitName = 'coffee cup';
+                    else if (low.includes('router_box')) hitName = 'router';
+                    else if (low.includes('screen')) hitName = 'screen';
+
+                    obj = obj.parent;
+                }
+            }
+
+            if (hitName) {
+                if (hitName === 'screen' && screenMesh) {
+                    if (!screenActive) {
+                        screenActive = true;
+
+                        const div = document.createElement('div');
+                        div.style.width = '1280px';
+                        div.style.height = '1024px';
+                        div.style.backgroundColor = '#000';
+
+                        const iframe = document.createElement('iframe');
+                        iframe.src = './xp-redesign/index.html';
+                        iframe.style.width = '100%';
+                        iframe.style.height = '100%';
+                        iframe.style.border = '0px';
+
+                        // Forward Escape key presses from inside the iframe to the parent window so you can always escape
+                        iframe.onload = () => {
+                            iframe.contentWindow.addEventListener('keydown', (e) => {
+                                if (e.key === 'Escape') {
+                                    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+                                }
+                            });
+                        };
+                        div.appendChild(iframe);
+
+                        const cssObj = new CSS3DObject(div);
+
+                        // Attach it directly to the 3D screen mesh so it inherits all rotations, scaling, and position immediately
+                        screenMesh.add(cssObj);
+
+                        // Compute the bounding box of the geometry to fit the CSS object perfectly
+                        screenMesh.geometry.computeBoundingBox();
+                        const box = screenMesh.geometry.boundingBox;
+
+                        // Guarantee it's completely centered across all bounds in case the pivot is off-center in 3ds Max
+                        const boxCenter = new THREE.Vector3();
+                        box.getCenter(boxCenter);
+                        cssObj.position.copy(boxCenter);
+
+                        // Find the axes safely (planes can be exported mapped to XZ or XY)
+                        const sizeX = Math.abs(box.max.x - box.min.x);
+                        const sizeY = Math.abs(box.max.y - box.min.y);
+                        const sizeZ = Math.abs(box.max.z - box.min.z);
+
+                        let w = sizeX;
+                        let h = sizeY;
+
+                        // If it's a flat plane on XZ, then Y is ~0, so width is X, height is Z
+                        if (sizeY < 0.001) {
+                            h = sizeZ;
+                            cssObj.rotation.x = -Math.PI / 2;
+                            // Push along Y since it's an XZ plane
+                            cssObj.position.y += (sizeY / 2) + 0.005;
+                        } else if (sizeX < 0.001) {
+                            w = sizeZ;
+                            cssObj.rotation.y = Math.PI / 2;
+                            // Push along X since it's a YZ plane
+                            cssObj.position.x += (sizeX / 2) + 0.005;
+                        } else {
+                            // Standard XY plane
+                            cssObj.position.z += (sizeZ / 2) + 0.005;
+                        }
+
+                        if (w < 0.001) w = 1;
+                        if (h < 0.001) h = 1;
+
+                        // Rotate 180 degrees around X (fixes both upside-down and mirroring)
+                        cssObj.rotateX(Math.PI);
+
+                        // CSS3DObject treats 1 CSS pixel as 1 unit. We scale it down so our div matches the physical model width.
+                        let scaleW = w / 1280;
+                        let scaleH = h / 1024;
+                        cssObj.scale.set(scaleW, scaleH, 1);
+
+                        // Make the WebGL geometry transparent so the CSS screen shines brightly and perfectly without z-fighting
+                        const invisibleMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true });
+                        screenMesh.material = invisibleMat;
+                        screenMesh.material.needsUpdate = true;
+                    }
+
+                    if (!isScreenFocused) {
+                        isScreenFocused = true;
+
+                        // Zoom directly to the default center forward vector smoothly
+                        targetLat = 0;
+
+                        // Prevent the camera from doing a full 360° spin if the angles wrap around
+                        let diff = -(lon % 360);
+                        if (diff > 180) diff -= 360;
+                        if (diff < -180) diff += 360;
+                        targetLon = lon + diff;
+
+                        // Zoom in just like other objects
+                        targetFOV = baseFOV * 0.6;
+
+                        // Unlock pointer so the user can actually use their mouse inside the 3D computer perfectly
+                        document.exitPointerLock();
+                        cssRenderer.domElement.style.pointerEvents = 'auto';
+                    }
+                } else {
+                    // We clicked an item! Lock movement and zoom in.
+                    isObjectLocked = true;
+                    infoPanel.innerText = interactables[hitName];
+                    infoPanel.classList.add('visible');
+                    targetFOV = baseFOV * 0.5;
+                }
+            }
+            // If no match, we do nothing. Normal movement continues.
+        });
+
+        // 7. Window Resize Handling
+        window.addEventListener('resize', onWindowResize, false);
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            cssRenderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // 8. Animation Loop
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Smooth interpolation for silky smooth mouse controls
+            lon += (targetLon - lon) * 0.1;
+            lat += (targetLat - lat) * 0.1;
+
+            // FOV Zoom interpolation
+            if (Math.abs(camera.fov - targetFOV) > 0.1) {
+                camera.fov += (targetFOV - camera.fov) * 0.1;
+                camera.updateProjectionMatrix();
+            }
+
+            // Convert spherical to look target (Targeting -Z)
+            const radianLat = THREE.MathUtils.degToRad(lat);
+            const radianLon = THREE.MathUtils.degToRad(lon);
+
+            const lookTarget = new THREE.Vector3();
+            // With +Y as UP, we project onto XZ plane
+            const xzLength = Math.cos(radianLat);
+
+            // From origin (0,0,0)
+            // -Z is Forward, +X is Right, +Y is Up
+            lookTarget.x = camera.position.x + xzLength * Math.sin(radianLon);
+            lookTarget.y = camera.position.y + Math.sin(radianLat);
+            lookTarget.z = camera.position.z - xzLength * Math.cos(radianLon);
+
+            camera.lookAt(lookTarget);
+
+            renderer.render(scene, camera);
+            cssRenderer.render(scene, camera);
+        }
+
+        animate();
+    </script>
+</body>
+
+</html>
