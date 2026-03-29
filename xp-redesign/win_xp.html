@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Windows XP — Musa Annagulyýew</title>
+    <link rel="stylesheet" href="xp_style.css">
+    <link rel="shortcut icon" href="./assets/logo.svg">
+</head>
+
+<body>
+
+    <!-- PHASE 1: BOOT LOADER -->
+    <div id="boot-screen">
+        <div class="boot-centered">
+            <div class="boot-logo">
+                <img src="./assets/logo.svg" alt="Windows XP">
+                <div class="boot-ms">Musa's<sup>®</sup></div>
+                <div class="boot-win">Portfolio</div>
+                <!-- <div class="boot-xp">xp</div> -->
+            </div>
+            <div class="boot-loader">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+        <div class="boot-copy">Copyright &copy; Trio Web</div>
+        <div class="boot-title">Musa Annagulyýew</div>
+    </div>
+
+    <!-- PHASE 2: WELCOME SCREEN -->
+    <div id="welcome-screen" class="phase-hidden">
+        <div class="welcome-text">welcome to Musa's portfolio web site</div>
+    </div>
+
+    <!-- PHASE 3: DESKTOP -->
+    <div id="xp-desktop" class="phase-hidden">
+        <!-- Desktop Icons -->
+        <div id="xp-icons">
+            <div class="xp-icon" data-app="about">
+                <img src="./assets/notepad.png" alt="About Me">
+                <span>About Me.txt</span>
+            </div>
+            <div class="xp-icon" data-app="projects">
+                <img src="./assets/folder.png" alt="My Projects">
+                <span>My Projects</span>
+            </div>
+            <div class="xp-icon" data-app="computer">
+                <img src="./assets/computer.png" alt="My Computer">
+                <span>My Computer</span>
+            </div>
+            <div class="xp-icon" data-app="contact">
+                <img src="./assets/notepad.png" alt="Contact">
+                <span>Contact.txt</span>
+            </div>
+            <div class="xp-icon" data-app="recycle">
+                <img src="./assets/recycle.png" alt="Recycle Bin">
+                <span>Recycle Bin</span>
+            </div>
+        </div>
+
+        <!-- Windows Container -->
+        <div id="xp-windows"></div>
+
+        <!-- Context Menu -->
+        <div id="context-menu" class="hidden">
+            <div class="ctx-item" data-action="refresh">Refresh</div>
+            <div class="ctx-sep"></div>
+            <div class="ctx-item" data-action="newfolder">New Folder</div>
+            <div class="ctx-item" data-action="properties">Properties</div>
+        </div>
+
+        <!-- Start Menu -->
+        <div id="xp-start-menu" class="hidden">
+            <div class="start-header">
+                <div class="start-avatar"></div>
+                <span>Musa Annagulyýew</span>
+            </div>
+            <div class="start-body">
+                <div class="start-left">
+                    <div class="start-divider">Pinned</div>
+                    <div class="start-item" data-app="about">
+                        <img src="./assets/notepad.png">About Me
+                    </div>
+                    <div class="start-item" data-app="projects">
+                        <img src="./assets/folder.png">My Projects
+                    </div>
+                    <div class="start-item" data-app="contact">
+                        <img src="./assets/notepad.png">Contact
+                    </div>
+                    <div class="start-divider">All Programs ▸</div>
+                </div>
+                <div class="start-right">
+                    <div class="start-item" data-app="computer">
+                        <img src="./assets/computer.png">My Computer
+                    </div>
+                    <div class="start-item" data-app="documents">
+                        <img src="./assets/documents.png">My Documents
+                    </div>
+                    <div class="start-item" data-app="experience">
+                        <img src="./assets/folder.png">Experience
+                    </div>
+                    <div class="start-item" data-app="education">
+                        <img src="./assets/folder.png">Education
+                    </div>
+                </div>
+            </div>
+            <div class="start-footer">
+                <div class="start-footer-btn log-off">🔄 Log Off</div>
+                <div class="start-footer-btn turn-off">🔴 Turn Off</div>
+            </div>
+        </div>
+
+        <!-- Taskbar -->
+        <div id="xp-taskbar">
+            <div id="xp-start-btn">
+                <img src="./assets/logo.svg" alt="">
+                <span>start</span>
+            </div>
+            <div id="xp-taskbar-sep"></div>
+            <div id="xp-tasks"></div>
+            <div id="xp-tray">
+                <div id="xp-clock"></div>
+            </div>
+        </div>
+
+        <!-- CRT Overlay -->
+        <div id="crt-overlay"></div>
+    </div>
+
+    <script src="xp_script.js"></script>
+</body>
+
+</html>
