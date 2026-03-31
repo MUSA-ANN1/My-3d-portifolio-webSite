@@ -224,6 +224,13 @@ body {
     border-color: rgba(11, 97, 255, 0.7);
 }
 
+#icon-recycle {
+    position: absolute;
+    bottom: 80px;
+    right: 20px;
+    z-index: 2;
+}
+
 /* 3. WINDOW SYSTEM */
 #xp-windows {
     position: absolute;
